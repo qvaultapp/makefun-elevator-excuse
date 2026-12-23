@@ -1,35 +1,98 @@
-// Elevator excuse: one line, first person, nothing else.
-const fs = require('fs');
-const path = require('path');
-const sentence = "I stopped between 7 and 8 because the man who jabs my CLOSE button like it owes him money was getting on, and I wanted him to think about his choices.";
+const fs = require("fs");
+const path = require("path");
+
+const sentence =
+  "I stopped between 7 and 8 because the man who jabs my CLOSE button like it owes him money was getting on, and I wanted him to think about his choices.";
+
+function validate(line) {
+  if (!line || line.trim().length === 0) {
+    throw new Error("The elevator excuse must not be empty.");
+  }
+  if (line.length > 160) {
+    throw new Error(
+      "The elevator excuse is " + line.length + " characters; the limit is 160."
+    );
+  }
+  if (/[\r\n]/.test(line) || line.trim() !== line) {
+    throw new Error(
+      "The elevator excuse must be one clean line, with no line breaks or surrounding spaces."
+    );
+  }
+}
+
 function escapeHtml(text) {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
-function writeAll(dir, html, text) {
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'entry.html'), html, 'utf8');
-  fs.writeFileSync(path.join(dir, 'entry.txt'), text, 'utf8');
-  fs.writeFileSync(path.join(dir, 'output.txt'), text, 'utf8');
-  // Verify the plain-text copies round-trip exactly before reporting success.
-  for (const name of ['entry.txt', 'output.txt']) {
-    if (fs.readFileSync(path.join(dir, name), 'utf8') !== text) {
-      throw new Error(name + ' did not round-trip');
-    }
+
+function writeAll(outDir) {
+  fs.mkdirSync(outDir, { recursive: true });
+
+  const html =
+    "<!DOCTYPE html>\n" +
+    '<html lang="en">\n' +
+    "<head>\n" +
+    '<meta charset="utf-8">\n' +
+    "<title>Elevator Excuse</title>\n" +
+    "</head>\n" +
+    "<body>" +
+    escapeHtml(sentence) +
+    "</body>\n" +
+    "</html>\n";
+
+  const files = [
+    ["entry.html", html],
+    ["entry.txt", sentence + "\n"],
+    ["output.txt", sentence + "\n"],
+  ];
+
+  for (const [name, contents] of files) {
+    fs.writeFileSync(path.join(outDir, name), contents, "utf8");
   }
-  return dir;
+
+  const writtenText = fs.readFileSync(path.join(outDir, "entry.txt"), "utf8");
+  const writtenOutput = fs.readFileSync(path.join(outDir, "output.txt"), "utf8");
+  const writtenHtml = fs.readFileSync(path.join(outDir, "entry.html"), "utf8");
+
+  if (writtenText.trim() !== sentence || writtenOutput.trim() !== sentence) {
+    throw new Error("Round-trip verification failed: text output does not match.");
+  }
+  if (!writtenHtml.includes(escapeHtml(sentence))) {
+    throw new Error("Round-trip verification failed: HTML output does not match.");
+  }
+
+  return outDir;
 }
-function writeSentence(text) {
-  if (typeof text !== 'string' || !text || text !== text.trim()) throw new Error('sentence must be non-empty with no stray padding');
-  if (text.length > 160) throw new Error(`sentence is ${text.length} characters, over the 160-character limit`);
-  if (/[\r\n\t]/.test(text) || / {2,}/.test(text)) throw new Error('sentence must be one clean line');
-  const html = '<!doctype html><html><head><meta charset="utf-8"></head><body>' + escapeHtml(text) + '</body></html>';
-  const dir = process.env.OUTPUT_DIR || '/output';
+
+function main() {
+  validate(sentence);
+
+  const preferredDir = process.env.OUTPUT_DIR || "/output";
+  let outDir;
+
   try {
-    return writeAll(dir, html, text);
+    outDir = writeAll(preferredDir);
   } catch (err) {
-    return writeAll(path.join(process.cwd(), 'output'), html, text);
+    if (preferredDir === "./output") {
+      throw err;
+    }
+    outDir = writeAll("./output");
   }
+
+  const words = sentence.trim().split(/\s+/).length;
+  console.log(
+    "Elevator excuse written to " +
+      outDir +
+      ": " +
+      sentence.length +
+      " characters, " +
+      words +
+      " words."
+  );
 }
-const dir = writeSentence(sentence);
-const wordCount = sentence.trim().split(/\s+/).length;
-console.log(`entry written to ${dir} (${sentence.length} characters, ${wordCount} words, one line)`);
+
+main();
