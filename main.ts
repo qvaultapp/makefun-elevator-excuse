@@ -20,7 +20,7 @@ function writeAll(dir, html, text) {
 }
 function writeSentence(text) {
   if (typeof text !== 'string' || !text || text !== text.trim()) throw new Error('sentence must be non-empty with no stray padding');
-  if (text.length > 160) throw new Error('sentence over 160 characters');
+  if (text.length > 160) throw new Error(`sentence is ${text.length} characters, over the 160-character limit`);
   if (/[\r\n\t]/.test(text) || / {2,}/.test(text)) throw new Error('sentence must be one clean line');
   const html = '<!doctype html><html><head><meta charset="utf-8"></head><body>' + escapeHtml(text) + '</body></html>';
   const dir = process.env.OUTPUT_DIR || '/output';
@@ -31,4 +31,5 @@ function writeSentence(text) {
   }
 }
 const dir = writeSentence(sentence);
-console.log(`entry written to ${dir} (${sentence.length} characters)`);
+const wordCount = sentence.trim().split(/\s+/).length;
+console.log(`entry written to ${dir} (${sentence.length} characters, ${wordCount} words, one line)`);
